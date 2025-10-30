@@ -20,6 +20,24 @@ Persistência em PostgreSQL
 Containers isolados via Docker
 
 ---
+## Estratégias adotadas para garantir consistência e baixa latência
+
+Para garantir que o sistema responda rapidamente ao cliente e processe os pedidos de forma confiável, foram adotadas as seguintes estratégias:
+
+- **Processamento assíncrono com RabbitMQ**  
+  Após a criação do pedido, a API publica uma mensagem na fila e responde imediatamente ao cliente, sem bloquear a requisição.
+
+- **Worker dedicado para processamento**  
+  Um worker Python consome os eventos da fila e executa o processamento de forma isolada.  
+  Isso reduz carga na API e mantém baixa latência mesmo com alto volume.
+
+- **Persistência em PostgreSQL**  
+  Os pedidos são armazenados com consistência em banco relacional, permitindo consulta, histórico e auditoria.
+
+- **Containerização dos serviços**  
+  API, banco, RabbitMQ e worker rodam em containers separados via Docker Compose, garantindo isolamento, reprodutibilidade e facilidade de escala.
+
+---
 ## Como executar
 
 ### Pré-requisitos
