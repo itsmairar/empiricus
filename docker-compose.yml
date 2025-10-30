@@ -1,0 +1,67 @@
+services:
+  api:
+    build: .
+    container_name: empiricus_api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000  # sem --reload no container
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+  db:
+    image: postgres:14
+    container_name: empiricus_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: pedidos
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d pedidos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbit:
+    image: rabbitmq:3-management
+    container_name: empiricus_rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: empiricus_worker
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://admin:admin@db:5432/pedidos
+      RABBIT_URL: rabbit
+      RABBIT_USER: guest
+      RABBIT_PASS: guest
+      PYTHONPATH: /app
+    command: python -m app.workers.order_worker
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
